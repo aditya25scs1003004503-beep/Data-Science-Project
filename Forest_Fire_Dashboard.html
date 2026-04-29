@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Forest Fire Detection Dashboard — Aditya Kumar</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f2f5;color:#1a1a2e;font-size:14px}
+
+  /* ── TOPBAR ─── */
+  .topbar{background:#1a1a2e;color:#fff;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+  .topbar-left h1{font-size:16px;font-weight:600;letter-spacing:.2px}
+  .topbar-left p{font-size:11px;color:#a0aec0;margin-top:2px}
+  .live{display:flex;align-items:center;gap:6px;font-size:12px;color:#9fe1cb}
+  .dot{width:8px;height:8px;border-radius:50%;background:#1d9e75;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* ── LAYOUT ─── */
+  .page{padding:16px 20px;max-width:1400px;margin:0 auto}
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  .row3{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:16px}
+
+  /* ── CARDS ─── */
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px}
+  .metric-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px}
+  .metric-label{font-size:11px;color:#718096;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;font-weight:600}
+  .metric-value{font-size:24px;font-weight:700}
+  .metric-sub{font-size:11px;color:#a0aec0;margin-top:3px}
+  .card-head{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#718096;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid #f0f2f5}
+
+  /* ── BARS ─── */
+  .bar-row{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+  .bar-label{font-size:12px;color:#4a5568;width:130px;flex-shrink:0;text-align:right}
+  .bar-track{flex:1;background:#f0f2f5;border-radius:4px;height:11px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:4px;transition:width 1s ease}
+  .bar-pct{font-size:11px;color:#4a5568;width:38px;text-align:right;font-family:'Courier New',monospace;flex-shrink:0}
+
+  /* ── SLIDERS ─── */
+  .sl-row{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+  .sl-label{font-size:12px;color:#4a5568;width:130px;flex-shrink:0}
+  .sl-val{font-size:12px;font-weight:700;width:44px;text-align:right;font-family:'Courier New',monospace;flex-shrink:0;color:#1a1a2e}
+  input[type=range]{flex:1;accent-color:#e94560}
+
+  /* ── RISK BADGES ─── */
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px}
+  .badge-extreme{background:#fee2e2;color:#991b1b}
+  .badge-high{background:#fef3c7;color:#92400e}
+  .badge-moderate{background:#dbeafe;color:#1e40af}
+  .badge-low{background:#d1fae5;color:#065f46}
+
+  /* ── WARNING BOX ─── */
+  .warn-box{border-radius:10px;padding:12px 14px;margin-top:12px}
+  .warn-extreme{background:#fee2e2;border-left:4px solid #dc2626}
+  .warn-high{background:#fef3c7;border-left:4px solid #f59e0b}
+  .warn-moderate{background:#dbeafe;border-left:4px solid #3b82f6}
+  .warn-low{background:#d1fae5;border-left:4px solid #10b981}
+  .warn-title{font-size:13px;font-weight:700;margin-bottom:4px}
+  .warn-text{font-size:12px;color:#4a5568;line-height:1.5}
+
+  /* ── PROB BAR ─── */
+  .prob-track{background:#f0f2f5;border-radius:8px;height:20px;overflow:hidden;border:1px solid #e2e8f0;margin:10px 0 4px}
+  .prob-fill{height:100%;border-radius:8px;transition:width .5s ease,background .5s ease;display:flex;align-items:center;padding-left:10px}
+  .prob-label{font-size:11px;font-weight:700;color:#fff}
+
+  /* ── SCENARIO CARDS ─── */
+  .scen-card{border-radius:8px;padding:10px 12px;margin-bottom:8px;border:1px solid transparent}
+  .scen-extreme{background:#fff5f5;border-color:#fecaca}
+  .scen-high{background:#fffbeb;border-color:#fde68a}
+  .scen-moderate{background:#eff6ff;border-color:#bfdbfe}
+  .scen-low{background:#f0fdf4;border-color:#bbf7d0}
+  .scen-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+  .scen-name{font-size:13px;font-weight:600}
+  .scen-sub{font-size:11px;color:#718096}
+
+  /* ── TABLE ─── */
+  .tbl-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse}
+  th{background:#f8fafc;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#718096;padding:9px 12px;text-align:left;border-bottom:1px solid #e2e8f0}
+  td{padding:9px 12px;border-bottom:1px solid #f0f2f5;font-size:12px;color:#2d3748}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#f8fafc}
+  .status-ok{background:#d1fae5;color:#065f46;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px}
+
+  /* ── CANVAS ─── */
+  .canvas-wrap{position:relative;height:160px}
+
+  /* ── LEGEND ─── */
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:#718096}
+  .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+  /* ── SELECT ─── */
+  select{font-size:12px;padding:5px 8px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#1a1a2e;cursor:pointer;outline:none;margin-left:8px}
+
+  @media(max-width:900px){
+    .metrics{grid-template-columns:repeat(2,1fr)}
+    .row2,.row3{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <h1>&#127757; Smart Forest Fire Detection &amp; Early Warning System</h1>
+    <p>Aditya Kumar &nbsp;|&nbsp; Roll: 25SCS1003004503 &nbsp;|&nbsp; 1CSE31 &nbsp;|&nbsp; Guide: Mr. Ramavath Ganesh &nbsp;|&nbsp; IILM University</p>
+  </div>
+  <div class="live"><div class="dot"></div>Live monitor &nbsp;&bull;&nbsp; India</div>
+</div>
+
+<div class="page">
+
+  <!-- METRIC CARDS -->
+  <div class="metrics">
+    <div class="metric-card">
+      <div class="metric-label">Best model accuracy</div>
+      <div class="metric-value" style="color:#059669">95.5%</div>
+      <div class="metric-sub">Gradient Boosting</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">AUC-ROC score</div>
+      <div class="metric-value" style="color:#1d4ed8">0.99</div>
+      <div class="metric-sub">Near-perfect discrimination</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Datasets used</div>
+      <div class="metric-value" style="color:#7c3aed">7</div>
+      <div class="metric-sub">FSI &bull; IMD &bull; NASA FIRMS &bull; ISFR</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Features engineered</div>
+      <div class="metric-value" style="color:#b45309">12</div>
+      <div class="metric-sub">FWI &bull; NDVI &bull; HeatIndex &bull; DroughtRisk</div>
+    </div>
+  </div>
+
+  <!-- ROW 1: PREDICTOR + SCENARIOS -->
+  <div class="row3">
+
+    <!-- LIVE PREDICTOR -->
+    <div class="card">
+      <div class="card-head">
+        Live fire risk predictor &nbsp;&#8212;&nbsp; adjust weather inputs
+        <select id="stateSelect" onchange="updatePredictor()">
+          <option value="5">Madhya Pradesh (Risk: 5)</option>
+          <option value="5">Chhattisgarh (Risk: 5)</option>
+          <option value="4">Odisha (Risk: 4)</option>
+          <option value="4">Maharashtra (Risk: 4)</option>
+          <option value="4" selected>Uttarakhand (Risk: 4)</option>
+          <option value="3">Jharkhand (Risk: 3)</option>
+          <option value="3">Andhra Pradesh (Risk: 3)</option>
+          <option value="2">Karnataka (Risk: 2)</option>
+          <option value="1">Assam (Risk: 1)</option>
+        </select>
+      </div>
+
+      <div class="sl-row">
+        <span class="sl-label">&#127777; Temperature (&#176;C)</span>
+        <input type="range" min="15" max="50" value="38" step="1" id="sTemp" oninput="updatePredictor()">
+        <span class="sl-val" id="vTemp">38&#176;C</span>
+      </div>
+      <div class="sl-row">
+        <span class="sl-label">&#128167; Humidity RH (%)</span>
+        <input type="range" min="5" max="95" value="22" step="1" id="sRH" oninput="updatePredictor()">
+        <span class="sl-val" id="vRH">22%</span>
+      </div>
+      <div class="sl-row">
+        <span class="sl-label">&#127788; Wind speed (km/h)</span>
+        <input type="range" min="0" max="60" value="28" step="1" id="sWind" oninput="updatePredictor()">
+        <span class="sl-val" id="vWind">28</span>
+      </div>
+      <div class="sl-row">
+        <span class="sl-label">&#127783; Rainfall (mm)</span>
+        <input type="range" min="0" max="30" value="0" step="1" id="sRain" oninput="updatePredictor()">
+        <span class="sl-val" id="vRain">0mm</span>
+      </div>
+      <div class="sl-row">
+        <span class="sl-label">&#127807; NDVI (vegetation)</span>
+        <input type="range" min="0" max="100" value="28" step="1" id="sNDVI" oninput="updatePredictor()">
+        <span class="sl-val" id="vNDVI">0.28</span>
+      </div>
+      <div class="sl-row">
+        <span class="sl-label">&#128197; Month</span>
+        <input type="range" min="1" max="12" value="4" step="1" id="sMonth" oninput="updatePredictor()">
+        <span class="sl-val" id="vMonth">Apr</span>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#718096;margin-top:4px">
+        <span>Fire probability</span>
+        <span id="probPct" style="font-weight:700;color:#1a1a2e">--</span>
+      </div>
+      <div class="prob-track"><div class="prob-fill" id="probFill" style="width:0%"></div></div>
+      <div id="warnBox"></div>
+    </div>
+
+    <!-- SCENARIOS -->
+    <div class="card">
+      <div class="card-head">Real Indian fire scenarios</div>
+      <div id="scenarioList"></div>
+    </div>
+
+  </div>
+
+  <!-- ROW 2: MODEL ACCURACY + FEATURE IMPORTANCE -->
+  <div class="row2">
+    <div class="card">
+      <div class="card-head">ML model accuracy comparison</div>
+      <div id="modelBars"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">Feature importance &mdash; Random Forest</div>
+      <div id="featureBars"></div>
+    </div>
+  </div>
+
+  <!-- ROW 3: LINE CHART + STATE BARS -->
+  <div class="row2">
+    <div class="card">
+      <div class="card-head">Accuracy vs training iterations</div>
+      <div class="canvas-wrap"><canvas id="lineChart"></canvas></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#059669"></div>Random Forest</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#1d4ed8"></div>Gradient Boosting</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#b45309"></div>XGBoost</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">Top Indian states &mdash; MODIS fire incidents (FSI 2021)</div>
+      <div id="stateBars"></div>
+    </div>
+  </div>
+
+  <!-- DATASET TABLE -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-head">Dataset cleaning summary &mdash; 7 Indian datasets</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Dataset name</th>
+            <th>Indian source</th>
+            <th>Records</th>
+            <th>Issue found</th>
+            <th>Fix applied</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="datasetTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────
+const MODELS=[
+  {name:"Gradient Boosting",acc:95.5,color:"#059669"},
+  {name:"Ensemble (RF+XGB+GB)",acc:95.0,color:"#10b981"},
+  {name:"Random Forest",acc:93.8,color:"#1d4ed8"},
+  {name:"XGBoost",acc:93.5,color:"#3b82f6"},
+  {name:"Decision Tree",acc:92.7,color:"#f59e0b"},
+  {name:"Logistic Regression",acc:87.5,color:"#8b5cf6"},
+];
+const FEATURES=[
+  {name:"FWI (Fire Weather Index)",imp:21,color:"#dc2626"},
+  {name:"DroughtRisk",imp:18,color:"#ea580c"},
+  {name:"HeatIndex",imp:15,color:"#d97706"},
+  {name:"Temperature",imp:13,color:"#b45309"},
+  {name:"NDVI",imp:10,color:"#1d4ed8"},
+  {name:"WindDry",imp:8,color:"#7c3aed"},
+  {name:"RH (Humidity)",imp:7,color:"#2563eb"},
+  {name:"PeakSeason",imp:5,color:"#059669"},
+  {name:"StateRiskTier",imp:3,color:"#0891b2"},
+];
+const STATES=[
+  {name:"Madhya Pradesh",fires:143923,color:"#dc2626"},
+  {name:"Odisha",fires:103919,color:"#ea580c"},
+  {name:"Chhattisgarh",fires:87437,color:"#d97706"},
+  {name:"Maharashtra",fires:75543,color:"#b45309"},
+  {name:"Andhra Pradesh",fires:41200,color:"#1d4ed8"},
+  {name:"Assam",fires:28400,color:"#7c3aed"},
+  {name:"Uttarakhand",fires:9840,color:"#059669"},
+];
+const DATASETS=[
+  ["1","FSI State Fire Incidents","fsi.nic.in","37","Whitespace + -999 VIIRS values","str.strip() + median impute"],
+  ["2","NASA FIRMS India (MODIS)","firms.modaps.eosdis.nasa.gov","~600","FRP = -9999 (NASA sentinel)","Replace with median FRP"],
+  ["3","IMD Weather Stations","mausam.imd.gov.in","700","Temp=999°C, RH>100%","NaN → median impute"],
+  ["4","NDVI & Drought Index","MODIS Bhuvan / IITM","500","NDVI>1.0, PDSI=-99 sentinel","Clip to [0,1] + impute"],
+  ["5","Indian Forest IoT Sensors","FSI IoT / Van Mahotsav","600","SmokeLevel=-1, CO2=0 offline","NaN → median impute"],
+  ["6","Uttarakhand Fire Records","UK Forest Dept / NDMA","450","Negative Area_Burned_ha","Set to 0 + log1p()"],
+  ["7","ISFR Forest Cover Report","ISFR 2019 & 2021","15","FireProneArea>100%","Cap at 100%"],
+];
+const SCENARIOS=[
+  {state:"Uttarakhand",month:"April",t:38,rh:18,ws:35,rain:0,ndvi:0.25,tier:4},
+  {state:"Madhya Pradesh",month:"March",t:43,rh:20,ws:22,rain:0,ndvi:0.30,tier:5},
+  {state:"Odisha",month:"May",t:35,rh:35,ws:15,rain:2,ndvi:0.45,tier:4},
+  {state:"Assam",month:"July",t:27,rh:84,ws:8,rain:18,ndvi:0.75,tier:1},
+];
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+// ── FIRE PROBABILITY ─────────────────────────────────────────────
+function calcProb(t,rh,ws,rain,ndvi,tier,month){
+  const peakSeason=[3,4,5,6].includes(month)?1:0;
+  let p=0;
+  p+=0.28*(t>35?1:0);
+  p+=0.23*(rh<30?1:0);
+  p+=0.14*(ws>20?1:0);
+  p+=0.13*(rain<1?1:0);
+  p+=0.09*(ndvi<0.35?1:0);
+  p+=0.08*(peakSeason);
+  p+=0.05*(tier/5);
+  p+=0.04*(t/50);
+  p-=0.04*(rh/100);
+  p-=0.04*(rain/20);
+  return Math.min(0.99,Math.max(0.01,p));
+}
+
+function riskTier(p){
+  if(p>=0.75)return{cls:"extreme",label:"Extreme risk",action:"Evacuate immediately — alert Forest Department, NDMA, and fire brigades"};
+  if(p>=0.55)return{cls:"high",label:"High risk",action:"Alert forest rangers, pre-position fire control teams, restrict access"};
+  if(p>=0.35)return{cls:"moderate",label:"Moderate risk",action:"Increase patrol frequency, issue public advisory, standby alert"};
+  return{cls:"low",label:"Low risk",action:"Routine monitoring — conditions are safe, regular patrol only"};
+}
+
+// ── PREDICTOR ────────────────────────────────────────────────────
+function updatePredictor(){
+  const t=+document.getElementById("sTemp").value;
+  const rh=+document.getElementById("sRH").value;
+  const ws=+document.getElementById("sWind").value;
+  const rain=+document.getElementById("sRain").value;
+  const ndvi=+document.getElementById("sNDVI").value/100;
+  const month=+document.getElementById("sMonth").value;
+  const tier=+document.getElementById("stateSelect").value;
+
+  document.getElementById("vTemp").textContent=t+"°C";
+  document.getElementById("vRH").textContent=rh+"%";
+  document.getElementById("vWind").textContent=ws+" km/h";
+  document.getElementById("vRain").textContent=rain+" mm";
+  document.getElementById("vNDVI").textContent=ndvi.toFixed(2);
+  document.getElementById("vMonth").textContent=MONTHS[month-1];
+
+  const prob=calcProb(t,rh,ws,rain,ndvi,tier,month);
+  const pct=Math.round(prob*100);
+  document.getElementById("probPct").textContent=pct+"%";
+
+  const fillColors={extreme:"#dc2626",high:"#f59e0b",moderate:"#3b82f6",low:"#10b981"};
+  const r=riskTier(prob);
+  const fill=document.getElementById("probFill");
+  fill.style.width=pct+"%";
+  fill.style.background=fillColors[r.cls];
+  fill.innerHTML=pct>18?`<span class="prob-label">${pct}%</span>`:"";
+
+  document.getElementById("warnBox").innerHTML=
+    `<div class="warn-box warn-${r.cls}">
+      <div class="warn-title">
+        <span class="badge badge-${r.cls}">${r.label.toUpperCase()}</span>
+        &nbsp;— Fire probability: ${pct}%
+      </div>
+      <div class="warn-text" style="margin-top:5px">${r.action}</div>
+    </div>`;
+}
+
+// ── BUILD BARS ───────────────────────────────────────────────────
+function buildModelBars(){
+  document.getElementById("modelBars").innerHTML=
+    MODELS.map(m=>`
+      <div class="bar-row">
+        <span class="bar-label">${m.name}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${m.acc}%;background:${m.color}"></div></div>
+        <span class="bar-pct">${m.acc.toFixed(1)}%</span>
+      </div>`).join("");
+}
+
+function buildFeatureBars(){
+  const max=FEATURES[0].imp;
+  document.getElementById("featureBars").innerHTML=
+    FEATURES.map(f=>`
+      <div class="bar-row">
+        <span class="bar-label">${f.name}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.round(f.imp/max*100)}%;background:${f.color}"></div></div>
+        <span class="bar-pct">${f.imp}%</span>
+      </div>`).join("");
+}
+
+function buildStateBars(){
+  const max=STATES[0].fires;
+  document.getElementById("stateBars").innerHTML=
+    STATES.map(s=>`
+      <div class="bar-row">
+        <span class="bar-label" style="width:140px">${s.name}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.round(s.fires/max*100)}%;background:${s.color}"></div></div>
+        <span class="bar-pct" style="width:46px">${(s.fires/1000).toFixed(0)}k</span>
+      </div>`).join("");
+}
+
+function buildScenarios(){
+  document.getElementById("scenarioList").innerHTML=
+    SCENARIOS.map(s=>{
+      const p=calcProb(s.t,s.rh,s.ws,s.rain,s.ndvi,s.tier,MONTHS.indexOf(s.month.slice(0,3))+1);
+      const pct=Math.round(p*100);
+      const r=riskTier(p);
+      return`<div class="scen-card scen-${r.cls}">
+        <div class="scen-top">
+          <span class="scen-name">${s.state}</span>
+          <span class="badge badge-${r.cls}">${pct}%</span>
+        </div>
+        <div class="scen-sub">${s.month} &bull; ${s.t}°C &bull; RH ${s.rh}% &bull; Wind ${s.ws} km/h &bull; Rain ${s.rain}mm</div>
+      </div>`;
+    }).join("");
+}
+
+function buildDatasetTable(){
+  document.getElementById("datasetTable").innerHTML=
+    DATASETS.map(d=>`
+      <tr>
+        <td style="font-weight:700;color:#718096">${d[0]}</td>
+        <td style="font-weight:600">${d[1]}</td>
+        <td style="color:#718096;font-size:11px">${d[2]}</td>
+        <td style="text-align:center">${d[3]}</td>
+        <td style="color:#dc2626">${d[4]}</td>
+        <td style="color:#4a5568">${d[5]}</td>
+        <td><span class="status-ok">Fixed</span></td>
+      </tr>`).join("");
+}
+
+function buildLineChart(){
+  const ctx=document.getElementById("lineChart").getContext("2d");
+  const labels=[50,100,150,200,250,300];
+  new Chart(ctx,{
+    type:"line",
+    data:{
+      labels,
+      datasets:[
+        {label:"Random Forest",data:[0.780,0.855,0.890,0.912,0.928,0.938],
+          borderColor:"#059669",backgroundColor:"transparent",borderWidth:2,pointRadius:3,tension:0.35},
+        {label:"Gradient Boosting",data:[0.800,0.880,0.912,0.932,0.945,0.955],
+          borderColor:"#1d4ed8",backgroundColor:"transparent",borderWidth:2,pointRadius:3,tension:0.35},
+        {label:"XGBoost",data:[0.790,0.862,0.900,0.920,0.930,0.935],
+          borderColor:"#b45309",backgroundColor:"transparent",borderWidth:2,pointRadius:3,tension:0.35},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{mode:"index",intersect:false,
+        callbacks:{label:ctx=>`${ctx.dataset.label}: ${(ctx.raw*100).toFixed(1)}%`}}},
+      scales:{
+        x:{grid:{display:false},title:{display:true,text:"n_estimators",font:{size:11}},
+           ticks:{font:{size:11}}},
+        y:{min:0.70,max:1.0,grid:{color:"rgba(0,0,0,0.04)"},
+           ticks:{font:{size:11},callback:v=>(v*100).toFixed(0)+"%"}}
+      }
+    }
+  });
+}
+
+// ── INIT ─────────────────────────────────────────────────────────
+buildModelBars();
+buildFeatureBars();
+buildStateBars();
+buildScenarios();
+buildDatasetTable();
+updatePredictor();
+buildLineChart();
+</script>
+</body>
+</html>
